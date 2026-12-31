@@ -17,7 +17,7 @@ import { folderArchive, folderMove, folderUnarchive, pinList, pinOrder, pinSet, 
 import { deviceSettings } from "../shared/settings";
 import { RECENT_KEY, TREE_KEY, UNFILED_KEY, isInside, pathLabel, pathOf, setActive, showSessionTab, useIndex, useTree, useUnfiledSessions, type Index } from "./data";
 import { Dialogs, type DialogState } from "./dialogs";
-import { listenEscape, listenRightClick } from "./web";
+import { listenEscape } from "./web";
 import { NeedDot, NeedsContext, Rollup, needsYou, useNeeds, useRollup, type Counts, type Need } from "./needs";
 import { Body, Button, type Theme } from "./parts";
 
@@ -154,14 +154,28 @@ interface MenuState {
   frame: { left: number; top: number; width: number; height: number };
 }
 
-/** A row's menu opens on a right-click (web, desktop app) or a long press (everywhere). */
+interface RightClickEvent {
+  nativeEvent: { pageX: number; pageY: number };
+  preventDefault(): void;
+  stopPropagation(): void;
+}
+
+/**
+ * A row's menu opens on a right-click (web, both desktop apps) or a long press (everywhere).
+ * Spread `target` on the row's View: React Native's types don't have `onContextMenu`, but React
+ * Native Web and Paseo GPUI both send it. GPUI views are not DOM nodes, so a DOM listener would
+ * never fire there. Phones never send it.
+ */
 function useRowMenu(onMenu: ((x: number, y: number) => void) | undefined) {
-  const ref = useRef<View>(null);
   const latest = useRef(onMenu);
   latest.current = onMenu;
-  useEffect(() => listenRightClick(ref.current, (x, y) => latest.current?.(x, y)), []);
+  const onContextMenu = useCallback((event: RightClickEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    latest.current?.(event.nativeEvent.pageX, event.nativeEvent.pageY);
+  }, []);
   const onLongPress = useCallback((event: GestureResponderEvent) => latest.current?.(event.nativeEvent.pageX, event.nativeEvent.pageY), []);
-  return { ref, onLongPress: onMenu ? onLongPress : undefined };
+  return { target: { onContextMenu }, onLongPress: onMenu ? onLongPress : undefined };
 }
 
 const MENU_WIDTH = 220;
@@ -267,7 +281,7 @@ function FolderRow({
   const menu = useRowMenu(onContextMenu);
   return (
     <View
-      ref={menu.ref}
+      {...menu.target}
       style={{
         height: subtitle ? height + 14 : height,
         flexDirection: "row",
@@ -378,7 +392,7 @@ function UnfiledRowView({ theme, agent, provider, rawTitle, cwd, fallback, activ
   const title = rawTitle || fallback || cwd.split(/[\\/]/).filter(Boolean).pop() || "Session";
   const menu = useRowMenu(onContextMenu ? (x, y) => onContextMenu(title, x, y) : undefined);
   return (
-    <View ref={menu.ref} style={{ height: ROW, flexDirection: "row", alignItems: "center", paddingLeft: 10, paddingRight: 4, borderRadius: 6, backgroundColor: active ? c.surface2 : "transparent" }}>
+    <View {...menu.target} style={{ height: ROW, flexDirection: "row", alignItems: "center", paddingLeft: 10, paddingRight: 4, borderRadius: 6, backgroundColor: active ? c.surface2 : "transparent" }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title}`} onPress={onOpen} onLongPress={menu.onLongPress} style={{ flex: 1, height: "100%", flexDirection: "row", alignItems: "center", gap: 7, minWidth: 0 }}>
         <ProviderIcon provider={provider} size={13} color={c.foregroundMuted} />
         <Text numberOfLines={1} style={{ flex: 1, color: c.foreground, fontSize: 13, fontWeight: active ? "600" : "400" }}>
@@ -446,7 +460,7 @@ function ConversationHit({ theme, hit, terms, where, active, onOpen, onContextMe
   const shown = hit.snippets.slice(0, 2);
   const extra = hit.count > hit.snippets.length || hit.snippets.length > shown.length ? hit.count - shown.length : 0;
   return (
-    <View ref={menu.ref} collapsable={false}>
+    <View {...menu.target} collapsable={false}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open the conversation ${hit.title}, ${hit.count} ${hit.count === 1 ? "match" : "matches"}`}
@@ -502,7 +516,7 @@ function RecentRow({ theme, session, agent, where, active, onOpen, onContextMenu
   const c = theme.colors;
   const menu = useRowMenu(onContextMenu);
   return (
-    <View ref={menu.ref} collapsable={false}>
+    <View {...menu.target} collapsable={false}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${session.title}, ${where}, ${clockTime(session.at)}`}
@@ -534,7 +548,7 @@ function PinnedRow({ theme, item, agent, where, active, onOpen, onContextMenu }:
   const menu = useRowMenu(onContextMenu);
   const folderIcon = item.archived ? "Archive" : item.fork ? "GitFork" : "Folder";
   return (
-    <View ref={menu.ref} collapsable={false}>
+    <View {...menu.target} collapsable={false}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${item.title}, ${where}`}

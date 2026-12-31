@@ -1,17 +1,13 @@
 import { Platform } from "react-native";
 
 /**
- * The only browser code in the plugin. Paseo has no right-click hook for plugins, so on the web and
- * the desktop app the sidebar listens for the browser's own event. Elsewhere these do nothing; a
- * long press opens the same menus there.
+ * The only browser code in the plugin: Escape closes an open menu on the web and in the Electron
+ * app. Elsewhere this does nothing, including Paseo GPUI, which reports itself as "web" but has no
+ * document. Right-clicks need nothing from here, see `useRowMenu` in sidebar.tsx.
  */
 
 interface DomEvent {
-  clientX: number;
-  clientY: number;
   key?: string;
-  preventDefault(): void;
-  stopPropagation(): void;
 }
 
 interface DomTarget {
@@ -21,18 +17,6 @@ interface DomTarget {
 
 function isTarget(value: unknown): value is DomTarget {
   return !!value && typeof (value as DomTarget).addEventListener === "function";
-}
-
-/** Calls `onMenu` with the pointer's window position when `node` is right-clicked. */
-export function listenRightClick(node: unknown, onMenu: (x: number, y: number) => void): () => void {
-  if (Platform.OS !== "web" || !isTarget(node)) return () => undefined;
-  const listener = (event: DomEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onMenu(event.clientX, event.clientY);
-  };
-  node.addEventListener("contextmenu", listener);
-  return () => node.removeEventListener("contextmenu", listener);
 }
 
 /** Calls `onEscape` when Escape is pressed anywhere. */
