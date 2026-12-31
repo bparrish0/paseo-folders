@@ -1,0 +1,14 @@
+{
+  "id": "paseo-folders",
+  "name": "Folders",
+  "description": "A folder tree in the sidebar with one conversation per folder, instructions that subfolders inherit, quick chats, and forks.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/folders.png",
+    "assets/folder-settings.png"
+  ],
+  "requirements": {
+    "paseo": ">=0.23.0",
+    "app": ">=0.22.4"
+  }
+}
